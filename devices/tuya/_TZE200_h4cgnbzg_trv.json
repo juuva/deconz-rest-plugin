@@ -8,9 +8,11 @@
     "_TZE200_3yp57tby",
     "_TZE200_9gvruqf5",
     "_TZE200_zr9c0day",
-    "_TZE200_0dvm9mva"
+    "_TZE200_0dvm9mva",
+    "_TZE284_ne4pikwm"
   ],
   "modelid": [
+    "TS0601",
     "TS0601",
     "TS0601",
     "TS0601",
@@ -114,6 +116,45 @@
           }
         },
         {
+          "name": "config/schedule",
+          "parse": {
+            "fn": "tuya",
+            "dpid": ["123","124","125","126","127","128","129"],
+            "script": "tuya_schedule.js"
+          },
+          "read": {
+            "fn": "none"
+          },
+          "write": {
+            "fn": "tuya",
+            "dpid": 109,
+            "dt": "0x00",
+            "script": "tuya_schedule_set.js"
+          }
+        },
+        {
+          "name": "config/schedule_on",
+          "parse": {
+            "fn": "tuya",
+            "dpid": 108,
+            "eval": "Item.val = Attr.val;"
+          },
+          "read": {
+            "fn": "none"
+          }
+        },
+        {
+          "name": "state/heating",
+          "parse": {
+            "fn": "tuya",
+            "dpid": 3,
+            "eval": "Item.val = (Attr.val == 1 ? true : false);"
+          },
+          "read": {
+            "fn": "none"
+          }
+        },
+        {
           "name": "config/on"
         },
         {
@@ -181,8 +222,8 @@
           "name": "state/valve",
           "parse": {
             "fn": "tuya",
-            "dpid": 104,
-            "eval": "Item.val = Attr.val > 5;"
+            "dpid": 103,
+            "eval": "Item.val = parseInt((( Attr.val * 10 ) - 500) / 25);"
           },
           "read": {
             "fn": "none"
