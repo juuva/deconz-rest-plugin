@@ -889,6 +889,31 @@ int DeRestPluginPrivate::setGroupState(const ApiRequest &req, ApiResponse &rsp)
                         addTaskSetColorLoop(task2, false, 15);
                         i->setColorLoopActive(false);
                     }
+                    else if (i->isAvailable() && i->type() == QLatin1String("Door Lock"))
+                    {
+                DBG_Printf(DBG_INFO, "Door lock on group\n");
+                        TaskItem task2;
+                        task2.lightNode = &(*i);
+                        task2.req.dstAddress() = task2.lightNode->address();
+                        task2.req.setTxOptions(deCONZ::ApsTxAcknowledgedTransmission);
+                        task2.req.setDstEndpoint(task2.lightNode->haEndpoint().endpoint());
+                        task2.req.setSrcEndpoint(getSrcEndpoint(task2.lightNode, task2.req));
+                        task2.req.setDstAddressMode(deCONZ::ApsExtAddress);
+
+                        if (addTaskDoorLockUnlock(task2, on ? 0x00 /*Lock*/ : 0x01 /*Unlock*/))
+                        {
+                DBG_Printf(DBG_INFO, "Door lock state changed\n");
+                            QVariantMap rspItem;
+                            QVariantMap rspItemState;
+                            rspItemState[QString("/lights/%1/state/on").arg(id)] = on;
+                            rspItem["success"] = rspItemState;
+                            rsp.list.append(rspItem);
+                        }
+                        else
+                        {
+                            rsp.list.append(errorToMap(ERR_INTERNAL_ERROR, QString("/lights/%1/state/on").arg(id), QString("Internal error, %1").arg(ERR_BRIDGE_BUSY)));
+                        }
+                    }
                 }
             }
 
