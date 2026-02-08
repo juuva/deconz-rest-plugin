@@ -51,6 +51,8 @@ public:
     void setDmFromString(const QString &deviceIds);
     const QString lightsequenceToString() const;
     void setLightsequenceFromString(const QString &deviceIds);
+    const QString groupsToString() const;
+    void setGroupsFromString(const QString &groupIds);
     Scene *getScene(quint8 sceneId);
     bool addDeviceMembership(const QString &id);
     bool removeDeviceMembership(const QString &id);
@@ -72,6 +74,7 @@ public:
     bool hidden;
     std::vector<QString> m_multiDeviceIds;
     std::vector<QString> m_lightsequence;
+    std::vector<QString> m_groups;
     std::vector<QString> m_deviceMemberships;
 
 private:

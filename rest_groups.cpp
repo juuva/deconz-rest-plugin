@@ -704,6 +704,29 @@ int DeRestPluginPrivate::setGroupAttributes(const ApiRequest &req, ApiResponse &
         rsp.list.append(rspItem);
     }
 
+    if (map.contains("groups"))
+    {
+        changed = true;
+        group->m_groups.clear();
+
+        QStringList groups = map["groups"].toStringList();
+
+        QStringList::const_iterator g = groups.begin();
+        QStringList::const_iterator g_end = groups.end();
+
+        for (;g != g_end; ++g)
+        {
+            group->m_groups.push_back(*g);
+        }
+        queSaveDb(DB_GROUPS, DB_SHORT_SAVE_DELAY);
+
+        QVariantMap rspItem;
+        QVariantMap rspItemState;
+        rspItemState[QString("/groups/%1/groups").arg(id)] = map["groups"];
+        rspItem["success"] = rspItemState;
+        rsp.list.append(rspItem);
+    }
+
     if (changed)
     {
         updateGroupEtag(group);
@@ -1946,6 +1969,17 @@ bool DeRestPluginPrivate::groupToMap(const ApiRequest &req, const Group *group, 
         }
 
         map["lightsequence"] = lightsequence;
+
+        QStringList groups;
+        auto g = group->m_groups.begin();
+        auto gend = group->m_groups.end();
+
+        for ( ;g != gend; ++g)
+        {
+            groups.append(*g);
+        }
+
+        map["groups"] = groups;
     }
 
     QStringList deviceIds;

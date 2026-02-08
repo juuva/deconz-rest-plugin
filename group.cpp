@@ -236,6 +236,40 @@ void Group::setLightsequenceFromString(const QString &lightsequence)
     }
 }
 
+/*! groups to string. */
+const QString Group::groupsToString() const
+{
+    QString result(QLatin1String(""));
+
+    std::vector<QString>::const_iterator i = m_groups.begin();
+    std::vector<QString>::const_iterator end = m_groups.end();
+
+    for (;i != end; ++i)
+    {
+        result.append(*i);
+        if (i != end-1)
+        {
+            result.append(QLatin1String(","));
+        }
+    }
+
+    return result;
+}
+
+/*! groups String to vector. */
+void Group::setGroupsFromString(const QString &groupIds)
+{
+    QStringList list = groupIds.split(QLatin1String(","), SKIP_EMPTY_PARTS);
+
+    QStringList::const_iterator i = list.begin();
+    QStringList::const_iterator end = list.end();
+
+    for (;i != end; ++i)
+    {
+        m_groups.push_back(*i);
+    }
+}
+
 /*! Returns the scene for a given \p sceneId or 0 if not present. */
 Scene *Group::getScene(quint8 sceneId)
 {

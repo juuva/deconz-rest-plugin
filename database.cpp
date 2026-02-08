@@ -490,7 +490,7 @@ static bool upgradeDbToUserVersion1()
         "ALTER TABLE auth add column createdate TEXT",
         "ALTER TABLE auth add column lastusedate TEXT",
         "ALTER TABLE auth add column useragent TEXT",
-        "CREATE TABLE IF NOT EXISTS groups (gid TEXT PRIMARY KEY, name TEXT, state TEXT, mids TEXT, devicemembership TEXT, lightsequence TEXT, hidden TEXT)",
+        "CREATE TABLE IF NOT EXISTS groups (gid TEXT PRIMARY KEY, name TEXT, state TEXT, mids TEXT, devicemembership TEXT, lightsequence TEXT, groups TEXT, hidden TEXT)",
         "CREATE TABLE IF NOT EXISTS resourcelinks (id TEXT PRIMARY KEY, json TEXT)",
         "CREATE TABLE IF NOT EXISTS rules (rid TEXT PRIMARY KEY, name TEXT, created TEXT, etag TEXT, lasttriggered TEXT, owner TEXT, status TEXT, timestriggered TEXT, actions TEXT, conditions TEXT, periodic TEXT)",
         "CREATE TABLE IF NOT EXISTS sensors (sid TEXT PRIMARY KEY, name TEXT, type TEXT, modelid TEXT, manufacturername TEXT, uniqueid TEXT, swversion TEXT, state TEXT, config TEXT, fingerprint TEXT, deletedState TEXT, mode TEXT)",
@@ -504,6 +504,7 @@ static bool upgradeDbToUserVersion1()
         "ALTER TABLE groups add column mids TEXT",
         "ALTER TABLE groups add column devicemembership TEXT",
         "ALTER TABLE groups add column lightsequence TEXT",
+        "ALTER TABLE groups add column groups TEXT",
         "ALTER TABLE groups add column hidden TEXT",
         "ALTER TABLE groups add column type TEXT",
         "ALTER TABLE groups add column class TEXT",
@@ -2254,6 +2255,10 @@ static int sqliteLoadAllGroupsCallback(void *user, int ncols, char **colval , ch
             else if (strcmp(colname[i], "lightsequence") == 0)
             {
                 group.setLightsequenceFromString(val);
+            }
+            else if (strcmp(colname[i], "groups") == 0)
+            {
+                group.setGroupsFromString(val);
             }
             else if (strcmp(colname[i], "devicemembership") == 0)
             {
@@ -5446,13 +5451,14 @@ void DeRestPluginPrivate::saveDb()
                 uniqueid = item->toString();
             }
 
-            QString sql = QString(QLatin1String("REPLACE INTO groups (gid, name, state, mids, devicemembership, lightsequence, hidden, type, class, uniqueid) VALUES ('%1', '%2', '%3', '%4', '%5', '%6', '%7', '%8', '%9', '%10')"))
+            QString sql = QString(QLatin1String("REPLACE INTO groups (gid, name, state, mids, devicemembership, lightsequence, groups, hidden, type, class, uniqueid) VALUES ('%1', '%2', '%3', '%4', '%5', '%6', '%7', '%8', '%9', '%10','%11')"))
                     .arg(gid)
                     .arg(dbEscapeString(i->name()))
                     .arg(grpState)
                     .arg(i->midsToString())
                     .arg(i->dmToString())
                     .arg(i->lightsequenceToString())
+                    .arg(i->groupsToString())
                     .arg(hidden)
                     .arg(gtype)
                     .arg(gclass)
