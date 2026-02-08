@@ -2247,8 +2247,12 @@ int DeRestPluginPrivate::changeThermostatSchedule(const ApiRequest &req, ApiResp
     {
         userActivity();
     }
-
+    const auto &ddfItem = DDF_GetItem(item);
     bool ok2 = false;
+
+    if (ddfItem.writeParameters.isNull())
+    {
+
     // Queue task.
     TaskItem task;
     task.req.dstAddress() = sensor->address();
@@ -2286,6 +2290,7 @@ int DeRestPluginPrivate::changeThermostatSchedule(const ApiRequest &req, ApiResp
         rsp.httpStatus = HttpStatusBadRequest;
         return REQ_READY_SEND;
     }
+    }
 
     QVariantMap rspItem;
     QVariantMap rspItemState;
@@ -2304,7 +2309,30 @@ int DeRestPluginPrivate::changeThermostatSchedule(const ApiRequest &req, ApiResp
 
     updateThermostatSchedule(sensor, weekdays, transitions);
 
-    processTasks();
+    if (ddfItem.writeParameters.isNull()) {
+       processTasks();
+    }
+    else
+    {
+        // this should be probably written using "tasks" - so that task is used to evaluate function first..
+        const auto writeParam = ddfItem.writeParameters.toMap();
+        const auto fn = DA_GetWriteFunction(ddfItem.writeParameters);
+
+        if (fn)
+        {
+            // has write function, evaluate it
+            // create a copy (not sure if necessary..)
+            ResourceItem copy(item->descriptor());
+// not here..?  copy.setValue(*item->targetValue);
+
+            if (!fn(sensor, &copy, apsCtrl, ddfItem.writeParameters))
+            {
+                ok2 = true;
+            }
+        }
+    }
+
+
 
     return REQ_READY_SEND;
 }

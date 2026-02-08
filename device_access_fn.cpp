@@ -736,21 +736,53 @@ bool parseTuyaData(Resource *r, ResourceItem *item, const deCONZ::ApsDataIndicat
 
         if (!map.contains(QLatin1String("dpid")) || !map.contains(QLatin1String("eval")))
         {
+            DBG_Printf(DBG_INFO, "TY_DATA_SKIP: no dpid or eval configured\n");
             return result;
         }
 
-        bool ok = false;
+        bool ok = true;
+
         ZCL_Param param{};
-        param.attributes[0] = variantToUint(map.value(QLatin1String("dpid")), 255, &ok);
+        param.attributeCount = 0;
+        const auto dpid = map.value(QLatin1String("dpid")); // not optional? (like at on zcl)
+
+        if (dpid.type() == QVariant::List)
+        {
+            DBG_Printf(DBG_INFO, "TY_DATA: list of values\n");
+            const auto arr = dpid.toList();
+            for (const auto &dp : arr)
+            {
+                if (param.attributeCount == ZCL_Param::MaxAttributes)
+                {
+                    break;
+                }
+
+                if (ok)
+                {
+                    param.attributes[param.attributeCount] = variantToUint(dp, UINT8_MAX, &ok);
+                    param.attributeCount++;
+                }
+            }
+
+           ok = ok && param.attributeCount == size_t(arr.size());
+        }
+        else
+        {
+            param.attributes[param.attributeCount] = variantToUint(dpid, UINT8_MAX, &ok);
+            param.attributeCount = 1;
+        }
+
         if (!ok)
         {
+            DBG_Printf(DBG_INFO, "TY_DATA_FAIL: dpid parsing failed\n");
             return result;
         }
         param.valid = 1;
         param.endpoint = ind.srcEndpoint();
         param.clusterIds[0] = ind.clusterId();
         param.clusterCount = 1;
-        param.attributeCount = 1;
+        // attribute count is calculated earlier
+        //param.attributeCount = 1;
 
         item->setParseFunction(parseTuyaData);
         item->setZclProperties(param);
@@ -822,7 +854,18 @@ bool parseTuyaData(Resource *r, ResourceItem *item, const deCONZ::ApsDataIndicat
             return result; // unkown datatype
         }
 
-        if (dpid == zclParam.attributes[0])
+        bool dpidOk = false;
+        for (size_t i = 0; i < zclParam.attributeCount; i++)
+        {
+            if (dpid == zclParam.attributes[i])
+            {
+                dpidOk = true;
+                break;
+            }
+        }
+
+
+        if (dpidOk)
         {
             // map datapoint into ZCL attribute
             deCONZ::ZclAttribute attr(dpid, zclDataType, QLatin1String(""), deCONZ::ZclReadWrite, true);
@@ -935,6 +978,7 @@ static DA_ReadResult readTuyaAllData(const Resource *r, const ResourceItem *item
     - datapointId: number
     - dataType: string hex value
 
+          raw            0x00
           bool           0x10
           s32 value      0x2b
           enum           0x30
@@ -951,6 +995,7 @@ bool writeTuyaData(const Resource *r, const ResourceItem *item, deCONZ::ApsContr
     Q_ASSERT(r);
     Q_ASSERT(item);
     Q_ASSERT(apsCtrl);
+    DBG_Printf(DBG_INFO, "writeTuyaData, called\n");
 
     bool result = false;
     const auto rParent = r->parentResource() ? r->parentResource() : r;
@@ -966,6 +1011,8 @@ bool writeTuyaData(const Resource *r, const ResourceItem *item, deCONZ::ApsContr
 
     if (!map.contains(QLatin1String("dpid")) || !map.contains(QLatin1String("dt")) || !map.contains(QLatin1String("eval")))
     {
+    DBG_Printf(DBG_INFO, "writeTuyaData, incomplete config\n");
+
         return result;
     }
 
@@ -974,11 +1021,20 @@ bool writeTuyaData(const Resource *r, const ResourceItem *item, deCONZ::ApsContr
     const auto dpid = variantToUint(map.value(QLatin1String("dpid")), 255, &ok);
     if (!ok)
     {
+    DBG_Printf(DBG_INFO, "writeTuyaData, no dpid\n");
         return result;
     }
     const auto dataType = variantToUint(map.value("dt"), UINT8_MAX, &ok);
+    DBG_Printf(DBG_INFO, "writeTuyaData, dpid: 0x%02X, type: 0x%02X\n",
+               dpid & 0xFF, dataType & 0xFF);
     switch (dataType)
     {
+    case deCONZ::ZclNoData:
+    DBG_Printf(DBG_INFO, "writeTuyaData, WAS NODATA\n");
+        break;
+    case deCONZ::ZclCharacterString:
+    DBG_Printf(DBG_INFO, "writeTuyaData, WAS STRING\n");
+        break;
     case deCONZ::ZclBoolean:
     case deCONZ::Zcl32BitInt:
     case deCONZ::Zcl8BitEnum:
@@ -993,13 +1049,92 @@ bool writeTuyaData(const Resource *r, const ResourceItem *item, deCONZ::ApsContr
 
     const auto expr = map.value("eval").toString();
 
-    if (!ok || expr.isEmpty())
+    if (!ok)
     {
+    DBG_Printf(DBG_INFO, "writeTuyaData, dt not ok?\n");
+        return result;
+    }
+    if (expr.isEmpty())
+    {
+    DBG_Printf(DBG_INFO, "writeTuyaData, no expr\n");
         return result;
     }
 
     DBG_Printf(DBG_INFO, "writeTuyaData, dpid: 0x%02X, type: 0x%02X, expr: %s\n",
                dpid & 0xFF, dataType & 0xFF, qPrintable(expr));
+
+
+    // payload
+    QVariant value;
+    DeviceJs &engine = *DeviceJs::instance();
+    engine.reset();
+    engine.setResource(r);
+    engine.setItem(item);
+
+    if (engine.evaluate(expr) == JsEvalResult::Ok)
+    {
+        value = engine.result();
+        DBG_Printf(DBG_INFO, "Tuya write expression: %s --> %s\n", qPrintable(expr), qPrintable(value.toString()));
+    }
+    else
+    {
+        DBG_Printf(DBG_INFO, "failed to evaluate Tuya write expression for %s/%s: %s, err: %s\n", qPrintable(r->item(RAttrUniqueId)->toString()), item->descriptor().suffix, qPrintable(expr), qPrintable(engine.errorString()));
+        return result;
+    }
+
+    if (!value.isValid())
+    {
+        return result;
+    }
+
+    if (value.type() == QVariant::List && dataType == deCONZ::ZclNoData)
+    {
+        const auto valueList = value.toList();
+        for (const auto &val : valueList)
+        {
+            deCONZ::ApsDataRequest req{};
+            deCONZ::ZclFrame zclFrame{};
+            req.setDstEndpoint(1); // TODO is this always 1? if not search simple descriptor for Tuya cluster
+            req.setTxOptions(deCONZ::ApsTxAcknowledgedTransmission);
+            req.setDstAddressMode(deCONZ::ApsNwkAddress);
+            req.dstAddress().setNwk(nwkAddr->toNumber());
+            req.dstAddress().setExt(extAddr->toNumber());
+            req.setClusterId(TUYA_CLUSTER_ID);
+            req.setProfileId(HA_PROFILE_ID);
+            req.setSrcEndpoint(1); // TODO
+            zclFrame.setSequenceNumber(zclNextSequenceNumber());
+            zclFrame.setCommandId(TY_DATA_REQUEST);
+
+            zclFrame.setFrameControl(deCONZ::ZclFCClusterCommand |
+                                     deCONZ::ZclFCDirectionClientToServer |
+                                     deCONZ::ZclFCDisableDefaultResponse);
+
+            QDataStream stream(&zclFrame.payload(), QIODevice::WriteOnly);
+            stream.setByteOrder(QDataStream::BigEndian); // Tuya is big endian
+
+            stream << quint16(req.id()); // use as sequence number
+            stream << quint8(dpid);
+
+            // queue messages?
+            stream << quint8(TuyaDataTypeRaw);
+            auto a = QByteArray::fromHex(val.toString().toLatin1());
+            stream << quint16(a.length()); // length
+            for (const auto b : a) {
+                stream << quint8(b);
+            }
+
+            { // ZCL frame
+              QDataStream stream(&req.asdu(), QIODevice::WriteOnly);
+              stream.setByteOrder(QDataStream::LittleEndian);
+              zclFrame.writeToStream(stream);
+            }
+
+            result = apsCtrl->apsdeDataRequest(req) == deCONZ::Success;
+            // clear/reset/wait/verify result?
+          }
+
+          return result;
+        }
 
     deCONZ::ApsDataRequest req;
     deCONZ::ZclFrame zclFrame;
@@ -1021,37 +1156,26 @@ bool writeTuyaData(const Resource *r, const ResourceItem *item, deCONZ::ApsContr
                              deCONZ::ZclFCDisableDefaultResponse);
 
 
-    { // payload
-        QVariant value;
-        DeviceJs &engine = *DeviceJs::instance();
-        engine.reset();
-        engine.setResource(r);
-        engine.setItem(item);
 
-        if (engine.evaluate(expr) == JsEvalResult::Ok)
+    QDataStream stream(&zclFrame.payload(), QIODevice::WriteOnly);
+    stream.setByteOrder(QDataStream::BigEndian); // Tuya is big endian
+
+    stream << quint16(req.id()); // use as sequence number
+    stream << quint8(dpid);
+
+    switch (dataType)
+    {
+        case deCONZ::ZclNoData:
         {
-            value = engine.result();
-            DBG_Printf(DBG_INFO, "Tuya write expression: %s --> %s\n", qPrintable(expr), qPrintable(value.toString()));
+            stream << quint8(TuyaDataTypeRaw);
+            auto a = QByteArray::fromHex(value.toString().toLatin1());
+            stream << quint16(a.length()); // length
+            for (const auto b : a) {
+                stream << quint8(b);
+            }
         }
-        else
-        {
-            DBG_Printf(DBG_INFO, "failed to evaluate Tuya write expression for %s/%s: %s, err: %s\n", qPrintable(r->item(RAttrUniqueId)->toString()), item->descriptor().suffix, qPrintable(expr), qPrintable(engine.errorString()));
-            return result;
-        }
+            break;
 
-        if (!value.isValid())
-        {
-            return result;
-        }
-
-        QDataStream stream(&zclFrame.payload(), QIODevice::WriteOnly);
-        stream.setByteOrder(QDataStream::BigEndian); // Tuya is big endian
-
-        stream << quint16(req.id()); // use as sequence number
-        stream << quint8(dpid);
-
-        switch (dataType)
-        {
         case deCONZ::ZclBoolean:
         {
             stream << quint8(TuyaDataTypeBool);
@@ -1102,7 +1226,6 @@ bool writeTuyaData(const Resource *r, const ResourceItem *item, deCONZ::ApsContr
 
         default: // TODO unsupported datatype
             return result;
-        }
     }
 
     { // ZCL frame
@@ -1110,7 +1233,6 @@ bool writeTuyaData(const Resource *r, const ResourceItem *item, deCONZ::ApsContr
         stream.setByteOrder(QDataStream::LittleEndian);
         zclFrame.writeToStream(stream);
     }
-
     result = apsCtrl->apsdeDataRequest(req) == deCONZ::Success;
 
     return result;
