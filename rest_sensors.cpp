@@ -3136,6 +3136,8 @@ void DeRestPluginPrivate::handleSensorEvent(const Event &e)
         map[QLatin1String("e")] = QLatin1String("changed");
         map[QLatin1String("r")] = QLatin1String("sensors");
         map[QLatin1String("id")] = e.id();
+        //event time
+        map[QLatin1String("et")] = QDateTime::currentDateTimeUtc().toString(QLatin1String("yyyy-MM-ddTHH:mm:ss"));
         map[QLatin1String("uniqueid")] = sensor->uniqueId();
         map[it.key()] = smap[it.key()];
         webSocketServer->broadcastTextMessage(Json::serialize(map));
