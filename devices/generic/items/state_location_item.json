@@ -1,0 +1,9 @@
+{
+  "schema": "resourceitem1.schema.json",
+  "id": "state/location",
+  "datatype": "String",
+  "access": "RW",
+  "public": true,
+  "default": 0,
+  "description": "The current location."
+}

@@ -181,6 +181,7 @@ extern const char *RStateLastUpdated;
 extern const char *RStateLift;
 extern const char *RStateLightLevel;
 extern const char *RStateLocaltime;
+extern const char *RStateLocation;
 extern const char *RStateLockState;
 extern const char *RStateLowBattery;
 extern const char *RStateLux;
