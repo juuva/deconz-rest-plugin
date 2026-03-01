@@ -99,6 +99,23 @@
           }
         },
         {
+          "name": "config/offset",
+          "parse": {
+            "fn": "tuya",
+            "dpid": 27,
+            "eval": "Item.val = Attr.val * 100;"
+          },
+          "write": {
+            "fn": "tuya",
+            "dpid": 27,
+            "dt": "0x2b",
+            "eval": "Item.val / 100;"
+          },
+          "read": {
+            "fn": "tuya"
+          }
+        },
+        {
           "name": "config/locked",
           "parse": {
             "fn": "tuya",
@@ -138,6 +155,46 @@
             "fn": "tuya",
             "dpid": 108,
             "eval": "Item.val = Attr.val;"
+          },
+          "write": {
+            "fn": "tuya",
+            "dpid": 108,
+            "dt": "0x10",
+            "eval": "Item.val;"
+          },
+          "read": {
+            "fn": "none"
+          }
+        },
+        {
+          "name": "config/externalsensortemp_set",
+          "parse": {
+            "fn": "tuya",
+            "dpid": 133,
+            "eval": "Item.val = Attr.val;"
+          },
+          "write": {
+            "fn": "tuya",
+            "dpid": 133,
+            "dt": "0x10",
+            "eval": "Item.val;"
+          },
+          "read": {
+            "fn": "none"
+          }
+        },
+        {
+          "name": "config/externalsensortemp",
+          "parse": {
+            "fn": "tuya",
+            "dpid": 134,
+            "eval": "Item.val = Attr.val * 10;"
+          },
+          "write": {
+            "fn": "tuya",
+            "dpid": 134,
+            "dt": "0x2b",
+            "eval": "Item.val / 10;"
           },
           "read": {
             "fn": "none"

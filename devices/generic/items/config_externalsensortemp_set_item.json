@@ -1,0 +1,9 @@
+{
+  "schema": "resourceitem1.schema.json",
+  "id": "config/externalsensortemp_set",
+  "datatype": "Bool",
+  "access": "RW",
+  "public": true,
+  "default": false,
+  "description": "Enable or disable temperature measured by an external sensor, can be used for regulation or displayed on screen."
+}
