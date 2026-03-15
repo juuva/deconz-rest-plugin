@@ -790,6 +790,9 @@ int DeRestPluginPrivate::changeSensorConfig(const ApiRequest &req, ApiResponse &
 
                 if (!ddfItem.writeParameters.isNull())
                 {
+
+                    DBG_Printf(DBG_INFO_L2, "looking writeParameters\n");
+
                     const auto writeParam = ddfItem.writeParameters.toMap();
                     if (writeParam.contains(QLatin1String("state.timeout")))
                     {
@@ -810,11 +813,62 @@ int DeRestPluginPrivate::changeSensorConfig(const ApiRequest &req, ApiResponse &
                             change.setChangeTimeoutMs(1000 * changeTimeout);
                         }
                     }
+
+                    // this should be probably written using "tasks" - so that task is used to evaluate function first..
+                    const auto fn = DA_GetWriteFunction(ddfItem.writeParameters);
+
+                    if (fn)
+                    {
+                        DBG_Printf(DBG_INFO_L2, "has write function\n");
+                        // has write function, evaluate it
+                        // create a copy (not sure if necessary..)
+
+                        if (item->setValue(val))
+                        {
+                            DBG_Printf(DBG_INFO_L2, "item set success\n");
+
+                            if (fn(sensor, item, apsCtrl, ddfItem.writeParameters))
+                            {
+                                DBG_Printf(DBG_INFO_L2, "write success\n");
+
+                                // should add different type of change based on value type
+                                // it would take some time before values could be verified - do not mark as verify-able
+                                //change.addTargetValue(rid.suffix, data.string);
+                                rsub->addStateChange(change);
+
+                                QVariantMap rspItem;
+                                QVariantMap rspItemState;
+                                rspItemState[QString("/sensors/%1/config/%2").arg(id).arg(pi.key())] = val;
+                                rspItem[QLatin1String("success")] = rspItemState;
+                                rsp.list.append(rspItem);
+                                Event e(RSensors, rid.suffix, id, item);
+                                enqueueEvent(e);
+
+                                if (device && device->managed())
+                                {
+                                    DB_StoreSubDeviceItem(sensor, item);
+                                }
+                                save = true;
+                                updated = true;
+                                DBG_Printf(DBG_INFO_L2, "all item success\n");
+
+                                continue;
+                            }
+
+                        }
+                    }
                 }
 
+<<<<<<< HEAD
                 bool writePending = false;
 
                 if (rid.suffix == RConfigHostFlags) // Eurotronic Spirit
+=======
+				if (updated) {
+                    // just to skip all of variable specific code blocks
+				}
+                else if (rid.suffix == RConfigHostFlags) // Eurotronic Spirit
+>>>>>>> 25d7f865 (make sensor config writeable using ddf)
                 {
                     if (devManaged && rsub)
                     {
@@ -2326,7 +2380,7 @@ int DeRestPluginPrivate::changeThermostatSchedule(const ApiRequest &req, ApiResp
             ResourceItem copy(item->descriptor());
 // not here..?  copy.setValue(*item->targetValue);
 
-            if (!fn(sensor, &copy, apsCtrl, ddfItem.writeParameters))
+            if (fn(sensor, &copy, apsCtrl, ddfItem.writeParameters))
             {
                 ok2 = true;
             }
