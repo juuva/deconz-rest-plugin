@@ -859,16 +859,12 @@ int DeRestPluginPrivate::changeSensorConfig(const ApiRequest &req, ApiResponse &
                     }
                 }
 
-<<<<<<< HEAD
                 bool writePending = false;
 
-                if (rid.suffix == RConfigHostFlags) // Eurotronic Spirit
-=======
-				if (updated) {
+                if (updated) {
                     // just to skip all of variable specific code blocks
-				}
+                }
                 else if (rid.suffix == RConfigHostFlags) // Eurotronic Spirit
->>>>>>> 25d7f865 (make sensor config writeable using ddf)
                 {
                     if (devManaged && rsub)
                     {
